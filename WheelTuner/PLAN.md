@@ -172,11 +172,13 @@ Answered (2026-10-14):
 - **Build workflow:** building on the Windows sim PC. Code syncs through the private repo.
 - **Camera:** a phone with 240 fps slow-mo is available.
 - **Rim:** weight and diameter still to be measured.
+- **Wheelbase:** Simagic Alpha Mini, 10 Nm, on SimPro Manager 2.0346 with the latest firmware. Its manual (v2.1) gives a 262,144-count encoder, force calculation 40,000 times a second, a USB link of up to 1 kHz, and 0.01 Nm minimum stable torque. It also says settings are stored in the base. MAIRA's wheel force table lists 10 Nm for this base.
 
 Still needed:
 
-- **Wheelbase:** model (Alpha, Alpha Mini, Alpha U, EVO…), plus SimPro and firmware versions.
 - **Equipment:** a luggage scale or force gauge, and two known masses with clamps.
+
+The signal path and every setting along it, with a lock/measure/tune role for each, are in the doc [WheelTuner: signal flow and tuning settings](https://claude.ai/code/artifact/dbfbdaa4-8d59-49fe-abc9-73d674b3083e).
 
 ### 6.1 Target: Porsche GT-style EPS
 

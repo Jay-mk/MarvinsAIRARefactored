@@ -1,5 +1,13 @@
 # CLAUDE.md
 
+## Fork notes (read first)
+
+This is Jay's private fork, and the WheelTuner work lives on branch `wheeltuner`. The rest of this file and everything in `.claude/` were written by the upstream maintainer for his own workflow:
+
+- Don't use the `commitpush`, `release` or `update-donate-page` skills. They publish to mairapp.com and to upstream releases.
+- Commit with plain git on `wheeltuner`, and push to `origin` only when asked. Never push to `upstream`.
+- To resume the WheelTuner work, start with `WheelTuner/RESUME.md`.
+
 ## Project Overview
 
 **MAIRA** (v2.1, "Marvin's Awesome iRacing App" — the repo keeps its historical `MarvinsAIRARefactored` name) is a Windows desktop application written in **C# 13 / .NET 9** using **WPF** (Windows Presentation Foundation). It is a sim-racing companion tool for **iRacing** that provides advanced force-feedback processing, steering effects, pedal haptics, hardware integrations, and various overlays. A **game bridge** feeds telemetry from other simulators (Le Mans Ultimate, rFactor 2, the Assetto Corsa family, RaceRoom) into the same iRacing-native pipeline.
