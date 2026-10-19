@@ -22,6 +22,7 @@ A new session (on the Windows PC or the Mac) should read this file, then [PLAN.m
   - Damping, friction and inertia: SimPro mechanical effects, computed in the firmware at the motor.
   - Assist map and feedback filtering: MAIRA, working in Nm and Hz.
   - Friction lives in SimPro only, and MAIRA's friction source stays at 0. Decided in a doc comment on 2026-10-14.
+- **SimPro internals:** [SIMPRO_FINDINGS.md](SIMPRO_FINDINGS.md) lists every base parameter with its range, taken from SimPro's own code. For the bench tests, lock Force Feedback, Max Torque and Wheel Rotation Speed at 100 %, and Feedback Detail, Feedback Frequency, Center Damper and Mechanical Spring at 0. SimPro talks to the base through a local JSON-RPC helper at `127.0.0.1:56789`, which could automate knob sweeps later.
 - **Measurement:** hands-off bench tests. The encoder log is the primary sensor, and 240 fps phone video is the ground truth. A luggage scale and known clamped masses give the absolute torque scale.
 - **Logger and bench mode go inside the MAIRA fork,** not a separate tool, so the tests measure the exact signal path MAIRA uses when driving.
 - **Upstream's Claude config is not ours.** Don't use the `commitpush`, `release` or `update-donate-page` skills. Commit with plain git on `wheeltuner`, and push to `origin` only when asked.
