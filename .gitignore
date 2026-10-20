@@ -413,3 +413,4 @@ Website/.idea/deployment.xml
 
 # Ignore zip Files
 *.zip
+WheelTuner/analysis/out/

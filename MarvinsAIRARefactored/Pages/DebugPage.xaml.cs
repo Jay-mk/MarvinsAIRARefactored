@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Windows;
 
 using MarvinsAIRARefactored.Components;
+using MarvinsAIRARefactored.Windows;
 
 using UserControl = System.Windows.Controls.UserControl;
 
@@ -14,6 +15,8 @@ public partial class DebugPage : UserControl
 	private static readonly float[] BenchAmplitudesNm = [ 0.5f, 1f, 1.5f, 2f ];
 
 	private int _benchAmplitudeIndex = 1;
+
+	private SyncMarkerWindow? _syncMarkerWindow = null;
 
 	public DebugPage()
 	{
@@ -96,6 +99,29 @@ public partial class DebugPage : UserControl
 	private void BenchSuite_MairaButton_Click( object sender, RoutedEventArgs e )
 	{
 		App.Instance!.BenchMode.RunSuite();
+	}
+
+	private void BenchSyncMarker_MairaButton_Click( object sender, RoutedEventArgs e )
+	{
+		if ( _syncMarkerWindow != null )
+		{
+			_syncMarkerWindow.Close();
+
+			return;
+		}
+
+		_syncMarkerWindow = new SyncMarkerWindow();
+
+		_syncMarkerWindow.Closed += ( s, args ) =>
+		{
+			_syncMarkerWindow = null;
+
+			BenchSyncMarker_MairaButton.Label = "Show video sync marker";
+		};
+
+		_syncMarkerWindow.Show();
+
+		BenchSyncMarker_MairaButton.Label = "Hide video sync marker";
 	}
 
 	private void BenchAbort_MairaButton_Click( object sender, RoutedEventArgs e )

@@ -1,6 +1,6 @@
 # WheelTuner: resume here
 
-Status on 2026-10-19: the plan, the design doc and the rig logger are done and pushed (commit `2a35220`). The logger has not been compiled or run yet: it was written on the Mac, which can't build MAIRA. The next step is to run it once and check the output, then build bench mode.
+Status on 2026-10-19: the rig logger, bench mode (with a test suite and sync marker window) and a Python fit script are built and have run once on the wheel. Next: a clean baseline run with SimPro damper and friction at 0, then the torque-scale anchor (luggage scale or known masses).
 
 A new session (on the Windows PC or the Mac) should read this file, then [PLAN.md](PLAN.md), then the design doc.
 
@@ -45,40 +45,27 @@ Files: `MarvinsAIRARefactored/Components/RigLogger.cs` (new), plus small changes
 4. Check the `.csv`: `time_s` should step by about 0.00278 s, `encoder_ok` should be 1, and `encoder_raw` should change as the wheel turns.
 5. Send the `.json` and the first 20 lines of the `.csv` back to the session.
 
-### 2. Bench mode (built 2026-10-19, compiles, not yet run on the wheel)
+### 2. Bench mode (built 2026-10-19, ran on the wheel)
 
-`Components/BenchMode.cs`, hooked into `RacingWheel.UpdatePlayout` (keeps FFB running with no sim and replaces the output with the test command) and `RacingWheel.Tick` (no suspend while active). UI is the "WheelTuner bench mode" box on the Debug page: Test and Torque cycle buttons, Arm, Start test, Abort, status line.
+`Components/BenchMode.cs`, hooked into `RacingWheel.UpdatePlayout` (keeps FFB running with no sim and replaces the output with the test command), `RacingWheel.Tick` (no suspend while active) and `PlayoutTimer.Suspend` (the 360 Hz timer idles with no sim connected, so bench mode wakes it). UI is the "WheelTuner bench mode" box on the Debug page: Test and Torque cycle buttons, Arm, Start test, Run full suite, Show video sync marker, Abort, status line. A sound plays when a test finishes (chime) or aborts.
 
-- Tests: step (3 cycles of +/− 0.15 s pulses, 1.5 s settle), ramp to breakaway (10 s), coast-down, log sine sweep 1–50 Hz (amplitude scaled by (f/4 Hz)² below 4 Hz). Sweep starts at 1 Hz, not 0.5 Hz: a free rim swings too far at 0.5 Hz.
-- Each test starts and stops the rig log itself; the `.json` gets a `test` field.
-- Safety as designed below: cap 2 Nm (hard ceiling 0.3 of full command), arm then start (arming lapses after 30 s), aborts on Esc, any joystick button, Abort button, wheel speed above 1.5 normalized/s, position beyond ±0.9, encoder silent for 20 ticks, or exception. It refuses to start if iRacing is connected or the wheel starts beyond ±0.9.
-- Speed and position limits are in normalized axis units (full range = ±1), so they scale with the SimPro angle (900° now). First run: step at 0.5 Nm.
-- Needs MAIRA's FFB power switch on and SimPro Wheel Rotation Speed at 100 (currently 50, see memory `simpro-settings-current`). Set SimPro damper and friction to 0 for the bare characterization.
-- Still to do: the video sync marker (§3), and an automated SimPro knob sweep.
+- Tests: step (3 cycles of +/- 0.15 s pulses, 1.5 s settle), ramp to breakaway (10 s), coast-down (spin to 1.0 normalized/s), log sine sweep 1-50 Hz (amplitude scaled by (f/4 Hz)^2 below 4 Hz).
+- **Run full suite:** steps at 0.5, 1.0 and 1.5 Nm, ramp 1.5 Nm, coast-down 1 Nm, sweep 1 Nm, 3 s apart. Any abort cancels the rest. About 2 minutes.
+- Every test gets its own log, started when the test is requested (a hand-started log is replaced). The `.json` has a `test` field, and the `.csv` a `marker` column that is 1 while the test runs.
+- Files are in `Documents\MAIRA\WheelTuner` (on this PC: `C:\Users\mkjay\OneDrive\Documents\MAIRA\WheelTuner`).
+- Safety: cap 2 Nm (hard ceiling 0.3 of full command), arm then start (arming lapses after 30 s), aborts on Esc, any joystick button, Abort button, wheel speed above 4 normalized/s (about 1800 deg/s at 900 deg), position beyond +/-0.9, encoder silent for 20 ticks, or exception. It refuses to start if iRacing is connected or the wheel starts beyond +/-0.9 (centre it by hand first).
+- Needs MAIRA's FFB power switch on. For the bare characterization set SimPro Wheel Rotation Speed 100, Mechanical Damper 0 and Mechanical Friction 0 (the everyday values are in memory `simpro-settings-current`). The first runs were taken with damper 29 and friction 15, which dominates the response, so they can't give J.
+- The dev build's window title starts with `[WHEELTUNER DEV]`. Close the installed MAIRA before running it.
 
-Original design notes:
+### 3. Video sync marker (built)
 
-- **Runs only while iRacing is not connected.** MAIRA suspends FFB when `!Simulator.IsConnected` (`Components/RacingWheel.cs:1420`). Add a narrow exception that applies only while a bench test is armed and running.
-- **Tests:**
-  - torque steps, ± at several sizes
-  - a slow ramp until breakaway
-  - coast-down: spin up, then zero torque
-  - a small sine sweep, 0.5–50 Hz
-  - each of the above repeated per SimPro knob value
-- **Safety:**
-  - Torque is capped at 2 Nm by default (0.2 of full command at 10 Nm), and the first tests use about 1 Nm.
-  - Each test has to be armed, then started.
-  - A test aborts on Esc, on any wheel button, on wheel speed above a limit (computed from encoder differences), or on position beyond ±90% of the range.
-  - Torque goes to 0 on test end, abort, exception or app close.
-- **UI:** a section on the Debug page, or a new page. Follow CLAUDE.md conventions: `Maira*` controls only, and UI strings localized through the `localization` skill.
+"Show video sync marker" on the Debug page opens a small always-on-top block that is white while torque is being commanded and black otherwise. Film it in frame with the rim; subtract the monitor's display delay. Double-click closes it. An LED over serial can replace it later.
 
-### 3. Video sync marker
+### 4. Analysis (Python, on this PC)
 
-An on-screen block turns white at the start of each step, and the logger records that timestamp. An LED over serial can replace it later.
+`WheelTuner/analysis/rigfit.py LOG.csv --full-scale-nm 10 --range-deg 900` fits a (K/J), beta (b/J), c (tau_c/J) and the delay by simulation against angle, writes a plot and `.fit.json` to `analysis/out`, and does a breakaway estimate for ramps and a command-to-angle frequency response for sweeps. J, b and tau_c in SI units are provisional until the torque scale is anchored. Python 3.13 is installed machine-wide; numpy, scipy, matplotlib and pandas went to the user site.
 
-### 4. Analysis (Mac, Python)
-
-`WheelTuner/analysis/` reads the CSVs, fits inertia (J), damping (b), dry friction (τ_c), delay (T_d) and torque gain (K), and plots the fits. Fit the model to angle against time; never differentiate the signal twice.
+First findings (SimPro damper 29, friction 15): ramp breakaway about 0.29 Nm; the fits give nonsense J (0.7 to 50 kg m^2) because SimPro's mechanical friction and damper dominate. Redo with them at 0.
 
 ### 5. Compile check without a Windows PC
 

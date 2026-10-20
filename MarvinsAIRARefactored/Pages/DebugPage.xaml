@@ -129,6 +129,11 @@
                                       Disabled="True"
                                       Click="BenchSuite_MairaButton_Click" />
 
+                <controls:MairaButton x:Name="BenchSyncMarker_MairaButton"
+                                      Label="Show video sync marker"
+                                      Icon="/MarvinsAIRARefactored;component/Artwork/Buttons/eye.png"
+                                      Click="BenchSyncMarker_MairaButton_Click" />
+
                 <controls:MairaButton x:Name="BenchAbort_MairaButton"
                                       Label="Abort"
                                       Icon="/MarvinsAIRARefactored;component/Artwork/Buttons/stop-calibration.png"

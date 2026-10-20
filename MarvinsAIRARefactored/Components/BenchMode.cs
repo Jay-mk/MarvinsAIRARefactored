@@ -94,6 +94,9 @@ public class BenchMode
 	public bool IsActive => ( _state == (int) BenchState.Starting ) || ( _state == (int) BenchState.Running );
 	public string StatusText => _statusText;
 
+	/// <summary>True while a nonzero command is being sent; drives the video sync marker window.</summary>
+	public bool TorqueActive => _torqueActive;
+
 	// the settings below are chosen on the Debug page; they are read when a test starts
 	public TestType SelectedTest { get; set; } = TestType.Step;
 	public float AmplitudeNm { get; set; } = DefaultAmplitudeNm;
@@ -106,6 +109,7 @@ public class BenchMode
 	private volatile string _statusText = "Bench mode: idle";
 
 	private bool _subscribedToInput = false;
+	private volatile bool _torqueActive = false;
 
 	private readonly System.Collections.Concurrent.ConcurrentQueue<(TestType test, float amplitudeNm)> _suiteQueue = new();
 	private volatile bool _suiteCancelled = false;
@@ -409,7 +413,11 @@ public class BenchMode
 
 			_statusText = $"Bench mode: {_suiteLabel}{_runTest} running,{elapsedSeconds:F1} s, command {command:F3}, position {position:F2}, speed {_speed:F2}/s";
 
-			return Math.Clamp( command, -_runCapCommand, _runCapCommand );
+			command = Math.Clamp( command, -_runCapCommand, _runCapCommand );
+
+			_torqueActive = command != 0f;
+
+			return command;
 		}
 		catch ( Exception exception )
 		{
@@ -653,6 +661,8 @@ public class BenchMode
 		Interlocked.Exchange( ref _state, (int) BenchState.Finishing );
 
 		app.RigLogger.Marker = 0;
+
+		_torqueActive = false;
 
 		// anything but a clean finish cancels the rest of a suite
 
