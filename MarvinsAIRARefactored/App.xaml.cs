@@ -170,6 +170,7 @@ public partial class App : Application
 	public Pedals Pedals { get; private set; } = null!;
 	public AdminBoxx AdminBoxx { get; private set; } = null!;
 	public Debug Debug { get; private set; } = null!;
+	public RigLogger RigLogger { get; private set; } = null!;
 	public new MainWindow MainWindow { get; private set; } = null!;
 	public RacingWheel RacingWheel { get; private set; } = null!;
 	public ChatQueue ChatQueue { get; private set; } = null!;
@@ -247,6 +248,7 @@ public partial class App : Application
 		Pedals = new();
 		AdminBoxx = new();
 		Debug = new();
+		RigLogger = new();
 		MainWindow = new();
 		RacingWheel = new();
 		ChatQueue = new();
@@ -717,6 +719,8 @@ public partial class App : Application
 
 		_ = SpeechToText.DisableAsync();
 		TextToSpeech.Dispose();
+
+		RigLogger.Stop();
 
 		Simulator.Shutdown();
 		AdminBoxx.Shutdown();

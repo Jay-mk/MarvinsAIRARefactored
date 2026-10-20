@@ -400,6 +400,41 @@ public class DirectInput
 	/// </summary>
 	public bool TrySampleSteeringWheelPosition( out float position )
 	{
+		return TrySampleSteeringWheelAxis( out _, out position );
+	}
+
+	/// <summary>
+	/// The steering device's name and X axis range, for the rig logger's metadata. False until PollDevices has
+	/// resolved the steering device.
+	/// </summary>
+	public bool TryGetSteeringAxisInfo( out string productName, out int axisMinimum, out int axisMaximum )
+	{
+		productName = string.Empty;
+		axisMinimum = 0;
+		axisMaximum = 0;
+
+		var joystickInfo = _steeringJoystickInfo;
+
+		if ( ( joystickInfo == null ) || joystickInfo._isDefunct || ( joystickInfo._xAxisProperties == null ) )
+		{
+			return false;
+		}
+
+		productName = joystickInfo._productName;
+		axisMinimum = joystickInfo._xAxisProperties.Range.Minimum;
+		axisMaximum = joystickInfo._xAxisProperties.Range.Maximum;
+
+		return true;
+	}
+
+	/// <summary>
+	/// Same sample as TrySampleSteeringWheelPosition, plus the raw X axis count the device reported. The rig
+	/// logger records the raw count so the real encoder resolution (the DirectInput axis can be coarser than the
+	/// base's encoder) is visible in the data instead of hidden by the normalization.
+	/// </summary>
+	public bool TrySampleSteeringWheelAxis( out int rawAxis, out float position )
+	{
+		rawAxis = 0;
 		position = 0f;
 
 		var joystickInfo = _steeringJoystickInfo;
@@ -416,7 +451,8 @@ public class DirectInput
 				joystickInfo._joystick.Poll();
 				joystickInfo._joystick.GetCurrentState( ref _steeringSampleJoystickState );
 
-				position = NormalizeXAxis( joystickInfo, _steeringSampleJoystickState.X );
+				rawAxis = _steeringSampleJoystickState.X;
+				position = NormalizeXAxis( joystickInfo, rawAxis );
 			}
 
 			return true;

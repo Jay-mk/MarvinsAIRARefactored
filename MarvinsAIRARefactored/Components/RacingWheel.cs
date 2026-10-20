@@ -959,6 +959,11 @@ public class RacingWheel
 
 			var displaySampleIndex = Math.Min( Simulator.SamplesPerFrame360Hz - 1, (int) ( _playoutElapsedMilliseconds * 360f / 1000f ) );
 
+			// WheelTuner rig log: the command that was just sent, paired with the encoder reading for this tick;
+			// _playoutInputTorque is normalized by Max force, so scale it back to the simulator's raw Nm
+
+			app.RigLogger.RecordTick( app.DirectInput, outputTorque, _playoutInputTorque[ displaySampleIndex ] * settings.RacingWheelMaxForce, app.Simulator.SteeringWheelAngle );
+
 			app.Graph.UpdateLayer( Graph.LayerIndex.InputTorque60Hz, _playoutInputTorque60Hz );
 			app.Graph.UpdateLayer( Graph.LayerIndex.InputTorque, _playoutInputTorque[ displaySampleIndex ] );
 			app.Graph.UpdateLayer( Graph.LayerIndex.InputLFE, _playoutLFEMagnitude[ displaySampleIndex ] );

@@ -75,7 +75,25 @@
             </StackPanel>
 
         </controls:MairaGroupBox>
-        
+
+        <!-- WheelTuner: English-only like the rest of this page, which is a developer tool -->
+        <controls:MairaGroupBox Label="WheelTuner rig log">
+
+            <StackPanel>
+
+                <TextBlock Style="{StaticResource MairaTextBlockStyle}"
+                           TextWrapping="Wrap"
+                           Text="Records the force command sent to the wheel next to the encoder angle, 360 times a second, to Documents\MAIRA\WheelTuner. It only records while force feedback is running (iRacing in the car)." />
+
+                <controls:MairaButton x:Name="RigLog_MairaButton"
+                                      Label="Start rig log"
+                                      Icon="/MarvinsAIRARefactored;component/Artwork/Buttons/ok.png"
+                                      Click="RigLog_MairaButton_Click" />
+
+            </StackPanel>
+
+        </controls:MairaGroupBox>
+
     </StackPanel>
 
 </UserControl>
