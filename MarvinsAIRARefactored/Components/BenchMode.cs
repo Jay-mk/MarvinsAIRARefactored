@@ -545,6 +545,17 @@ public class BenchMode
 
 		_statusText = $"Bench mode: {_runTest} {outcome}";
 
+		// an audible cue, because the status line is only visible on the Debug page
+
+		if ( outcome == "completed" )
+		{
+			System.Media.SystemSounds.Asterisk.Play();
+		}
+		else
+		{
+			System.Media.SystemSounds.Hand.Play();
+		}
+
 		_abortRequested = false;
 
 		// the command is already zero this tick; the log is stopped off the playout thread because it waits for its writer
