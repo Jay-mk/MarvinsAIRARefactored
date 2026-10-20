@@ -33,6 +33,7 @@ public class RigLogger
 		public bool EncoderValid;
 		public float TelemetryAngleRadians;
 		public float SimTorqueNm;
+		public int Marker;
 	}
 
 	public static readonly string LogFolder = Path.Combine( App.DocumentsFolder, "WheelTuner" );
@@ -45,6 +46,9 @@ public class RigLogger
 	/// <summary>Free text written to the metadata's "test" field; bench mode sets it before Start.</summary>
 	public string Annotation { get; set; } = string.Empty;
 
+	/// <summary>Written to the "marker" column of every row: 0 normally, 1 while a bench test is running. Doubles as the sync mark.</summary>
+	public int Marker { get => _marker; set => _marker = value; }
+
 	private readonly Row[] _ring = new Row[ RingCapacity ];
 
 	private long _head; // next slot to write, advanced by the playout thread only
@@ -53,6 +57,7 @@ public class RigLogger
 	private long _droppedRowCount;
 
 	private volatile bool _isRunning = false;
+	private volatile int _marker = 0;
 
 	private Thread? _writerThread = null;
 	private long _startTimestamp = 0;
@@ -182,6 +187,7 @@ public class RigLogger
 		row.EncoderValid = encoderValid;
 		row.TelemetryAngleRadians = telemetryAngleRadians;
 		row.SimTorqueNm = simTorqueNm;
+		row.Marker = _marker;
 
 		Volatile.Write( ref _head, head + 1 );
 	}
@@ -194,7 +200,7 @@ public class RigLogger
 		{
 			using var writer = new StreamWriter( _filePath, append: false, new UTF8Encoding( false ), bufferSize: 1 << 16 );
 
-			writer.WriteLine( "time_s,command,command_counts,encoder_raw,encoder_norm,encoder_ok,telemetry_angle_rad,sim_torque_nm" );
+			writer.WriteLine( "time_s,command,command_counts,encoder_raw,encoder_norm,encoder_ok,telemetry_angle_rad,sim_torque_nm,marker" );
 
 			var line = new StringBuilder( 160 );
 			var ticksToSeconds = 1.0 / Stopwatch.Frequency;
@@ -229,7 +235,8 @@ public class RigLogger
 					line.Append( row.EncoderNormalized.ToString( "F7", CultureInfo.InvariantCulture ) ).Append( ',' );
 					line.Append( row.EncoderValid ? '1' : '0' ).Append( ',' );
 					line.Append( row.TelemetryAngleRadians.ToString( "F5", CultureInfo.InvariantCulture ) ).Append( ',' );
-					line.Append( row.SimTorqueNm.ToString( "F4", CultureInfo.InvariantCulture ) );
+					line.Append( row.SimTorqueNm.ToString( "F4", CultureInfo.InvariantCulture ) ).Append( ',' );
+					line.Append( row.Marker.ToString( CultureInfo.InvariantCulture ) );
 
 					writer.WriteLine( line );
 

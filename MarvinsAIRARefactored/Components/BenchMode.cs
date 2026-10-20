@@ -42,7 +42,7 @@ public class BenchMode
 	public const float DefaultAmplitudeNm = 1f;
 
 	// abort limits, in normalized axis units (-1..1 across the steering axis range) per second and as a fraction of the range
-	public const float DefaultSpeedLimit = 1.5f;
+	public const float DefaultSpeedLimit = 4f; // about 1800 degrees per second at a 900 degree range
 	public const float PositionLimit = 0.9f;
 
 	private const double ArmTimeoutSeconds = 30.0;
@@ -65,8 +65,8 @@ public class BenchMode
 
 	// coast-down test: spin up to a speed (or give up after a time), then zero torque and watch it slow down
 	private const double CoastLeadInSeconds = 0.5;
-	private const double CoastSpinUpMaxSeconds = 1.0;
-	private const float CoastSpinUpSpeed = 0.6f;
+	private const double CoastSpinUpMaxSeconds = 1.5;
+	private const float CoastSpinUpSpeed = 1f; // about 450 degrees per second at a 900 degree range
 	private const double CoastSeconds = 4.0;
 
 	// sweep test: log chirp, with the amplitude scaled by (f / reference)^2 below the reference frequency because a
@@ -76,6 +76,19 @@ public class BenchMode
 	private const double SweepStartHz = 1.0;
 	private const double SweepEndHz = 50.0;
 	private const double SweepAmplitudeReferenceHz = 4.0;
+
+	// the suite: test and torque in Nm, run in this order with a pause between
+	private const double SuiteGapSeconds = 3.0;
+
+	private static readonly (TestType test, float amplitudeNm)[] SuiteTests =
+	[
+		( TestType.Step, 0.5f ),
+		( TestType.Step, 1f ),
+		( TestType.Step, 1.5f ),
+		( TestType.Ramp, 1.5f ),
+		( TestType.CoastDown, 1f ),
+		( TestType.Sweep, 1f )
+	];
 
 	public BenchState State => (BenchState) _state;
 	public bool IsActive => ( _state == (int) BenchState.Starting ) || ( _state == (int) BenchState.Running );
@@ -93,6 +106,11 @@ public class BenchMode
 	private volatile string _statusText = "Bench mode: idle";
 
 	private bool _subscribedToInput = false;
+
+	private readonly System.Collections.Concurrent.ConcurrentQueue<(TestType test, float amplitudeNm)> _suiteQueue = new();
+	private volatile bool _suiteCancelled = false;
+	private int _suiteTotal = 0;
+	private volatile string _suiteLabel = string.Empty;
 
 	private long _armedTimestamp = 0;
 	private long _startRequestedTimestamp = 0;
@@ -180,22 +198,94 @@ public class BenchMode
 			return;
 		}
 
+		_suiteQueue.Clear();
+		_suiteCancelled = false;
+		_suiteLabel = string.Empty;
+
+		BeginTest( SelectedTest, AmplitudeNm );
+	}
+
+	/// <summary>
+	/// Starts the whole test suite: steps at three sizes, a ramp, a coast-down and a sweep, one after another with a
+	/// few seconds of zero torque between them. Only works while armed. Any abort cancels the rest of the suite.
+	/// </summary>
+	public void RunSuite()
+	{
+		var app = App.Instance!;
+
+		if ( ( _state != (int) BenchState.Armed ) || ( ( Stopwatch.GetTimestamp() - _armedTimestamp ) > (long) ( ArmTimeoutSeconds * Stopwatch.Frequency ) ) )
+		{
+			if ( _state == (int) BenchState.Armed )
+			{
+				Disarm();
+
+				_statusText = "Bench mode: arming timed out - arm again";
+			}
+
+			return;
+		}
+
+		if ( app.Simulator.IsConnected )
+		{
+			Disarm();
+
+			_statusText = "Bench mode: close iRacing first - bench mode runs only with no simulator connected";
+
+			return;
+		}
+
+		_suiteQueue.Clear();
+
+		foreach ( var ( test, amplitudeNm ) in SuiteTests )
+		{
+			_suiteQueue.Enqueue( ( test, amplitudeNm ) );
+		}
+
+		_suiteTotal = SuiteTests.Length;
+		_suiteCancelled = false;
+
+		_suiteQueue.TryDequeue( out var first );
+
+		_suiteLabel = $"suite 1/{_suiteTotal}, ";
+
+		BeginTest( first.test, first.amplitudeNm );
+	}
+
+	/// <summary>
+	/// Sets up one test and moves to Starting. The rig log is always started here, fresh, so every test has its own
+	/// .csv and .json (a log that was started by hand is replaced).
+	/// </summary>
+	private void BeginTest( TestType test, float amplitudeNm )
+	{
+		var app = App.Instance!;
+
 		var wheelForce = Math.Max( 0.1f, DataContext.DataContext.Instance.Settings.RacingWheelWheelForce );
 
-		_runTest = SelectedTest;
+		_runTest = test;
 		_runSpeedLimit = Math.Max( 0.1f, SpeedLimit );
 		_runCapCommand = Math.Min( HardMaxCommand, Math.Max( 0f, CapNm ) / wheelForce );
-		_runAmplitudeCommand = Math.Min( _runCapCommand, Math.Max( 0f, AmplitudeNm ) / wheelForce );
+		_runAmplitudeCommand = Math.Min( _runCapCommand, Math.Max( 0f, amplitudeNm ) / wheelForce );
 
 		_abortRequested = false;
 		_abortReason = string.Empty;
 		_startRequestedTimestamp = Stopwatch.GetTimestamp();
 
-		_statusText = "Bench mode: waiting for the wheel";
+		_statusText = $"Bench mode: {_suiteLabel}waiting for the wheel";
 
 		app.Logger.WriteLine( $"[BenchMode] Start requested: {_runTest}, amplitude {_runAmplitudeCommand:F3}, cap {_runCapCommand:F3}, wheel force {wheelForce:F1} Nm" );
 
-		Interlocked.CompareExchange( ref _state, (int) BenchState.Starting, (int) BenchState.Armed );
+		// every test gets its own log, started before the wheel moves; the marker column turns 1 when the test begins
+
+		if ( app.RigLogger.IsRunning )
+		{
+			app.RigLogger.Stop();
+		}
+
+		app.RigLogger.Marker = 0;
+		app.RigLogger.Annotation = string.Create( CultureInfo.InvariantCulture, $"bench {_runTest}, amplitude {amplitudeNm:F2} Nm ({_runAmplitudeCommand:F4} command), cap {_runCapCommand:F4} command, speed limit {_runSpeedLimit:F2}/s, {_suiteLabel.TrimEnd( ',', ' ' )}" );
+		app.RigLogger.Start();
+
+		Interlocked.Exchange( ref _state, (int) BenchState.Starting );
 
 		// the 360 Hz playout timer only runs while a simulator or game bridge is connected, so start it ourselves
 
@@ -221,6 +311,10 @@ public class BenchMode
 			_abortReason = reason;
 			_abortRequested = true;
 		}
+
+		// an abort also cancels the rest of a suite, including during the pause between two tests
+
+		_suiteCancelled = true;
 	}
 
 	/// <summary>Called when the app closes: zero torque is guaranteed by the effect being shut down right after.</summary>
@@ -313,7 +407,7 @@ public class BenchMode
 				return 0f;
 			}
 
-			_statusText = $"Bench mode: {_runTest} running, {elapsedSeconds:F1} s, command {command:F3}, position {position:F2}, speed {_speed:F2}/s";
+			_statusText = $"Bench mode: {_suiteLabel}{_runTest} running,{elapsedSeconds:F1} s, command {command:F3}, position {position:F2}, speed {_speed:F2}/s";
 
 			return Math.Clamp( command, -_runCapCommand, _runCapCommand );
 		}
@@ -348,7 +442,7 @@ public class BenchMode
 			return 0f;
 		}
 
-		// reset the run state, then open the log; the clock starts after the log is open so the lead-in is not eaten
+		// reset the run state
 
 		_speedWindowCount = 0;
 		_speedWindowNext = 0;
@@ -363,14 +457,9 @@ public class BenchMode
 		// push toward the centre first, so the first move heads away from the end stops
 		_runDirection = ( position > 0.05f ) ? -1f : 1f;
 
-		var rigLogger = app.RigLogger;
+		// the log has been running since BeginTest; the marker column marks where the test itself begins
 
-		if ( !rigLogger.IsRunning )
-		{
-			rigLogger.Annotation = string.Create( CultureInfo.InvariantCulture, $"bench {_runTest}, amplitude command {_runAmplitudeCommand:F4}, cap command {_runCapCommand:F4}, start position {position:F4}" );
-
-			rigLogger.Start();
-		}
+		app.RigLogger.Marker = 1;
 
 		_runStartTimestamp = Stopwatch.GetTimestamp();
 
@@ -543,7 +632,7 @@ public class BenchMode
 
 		app.Logger.WriteLine( $"[BenchMode] Finish: {outcome}" );
 
-		_statusText = $"Bench mode: {_runTest} {outcome}";
+		_statusText = $"Bench mode: {_suiteLabel}{_runTest} {outcome}";
 
 		// an audible cue, because the status line is only visible on the Debug page
 
@@ -563,14 +652,30 @@ public class BenchMode
 
 		Interlocked.Exchange( ref _state, (int) BenchState.Finishing );
 
-		ReleaseInput();
+		app.RigLogger.Marker = 0;
 
-		// let the playout timer go back to sleep (it only idles after a few seconds, long enough for the
-		// racing wheel to shut the force feedback effect down), unless a simulator has connected in the meantime
+		// anything but a clean finish cancels the rest of a suite
 
-		if ( !app.Simulator.IsConnected )
+		if ( outcome != "completed" )
 		{
-			app.PlayoutTimer.Suspend = true;
+			_suiteCancelled = true;
+		}
+
+		var nextInSuite = ( !_suiteCancelled && _suiteQueue.TryPeek( out _ ) );
+
+		if ( !nextInSuite )
+		{
+			_suiteQueue.Clear();
+
+			ReleaseInput();
+
+			// let the playout timer go back to sleep (it only idles after a few seconds, long enough for the
+			// racing wheel to shut the force feedback effect down), unless a simulator has connected in the meantime
+
+			if ( !app.Simulator.IsConnected )
+			{
+				app.PlayoutTimer.Suspend = true;
+			}
 		}
 
 		_ = Task.Run( () =>
@@ -583,11 +688,58 @@ public class BenchMode
 			{
 				app.Logger.WriteLine( $"[BenchMode] Log stop failed: {exception.Message.Trim()}" );
 			}
-			finally
+
+			if ( nextInSuite )
+			{
+				ContinueSuite( app );
+			}
+			else
 			{
 				Interlocked.Exchange( ref _state, (int) BenchState.Idle );
 			}
 		} );
+	}
+
+	/// <summary>Waits a few seconds at zero torque, then starts the next test of the suite unless it was cancelled.</summary>
+	private void ContinueSuite( App app )
+	{
+		try
+		{
+			var gapEnd = Stopwatch.GetTimestamp() + (long) ( SuiteGapSeconds * Stopwatch.Frequency );
+
+			while ( !_suiteCancelled && ( Stopwatch.GetTimestamp() < gapEnd ) )
+			{
+				Thread.Sleep( 50 );
+			}
+
+			if ( !_suiteCancelled && _suiteQueue.TryDequeue( out var next ) )
+			{
+				_suiteLabel = $"suite {_suiteTotal - _suiteQueue.Count}/{_suiteTotal}, ";
+
+				BeginTest( next.test, next.amplitudeNm );
+
+				return;
+			}
+		}
+		catch ( Exception exception )
+		{
+			app.Logger.WriteLine( $"[BenchMode] Suite continue failed: {exception.Message.Trim()}" );
+		}
+
+		// cancelled (or failed) during the pause: tidy up exactly as a normal finish does
+
+		_suiteQueue.Clear();
+
+		ReleaseInput();
+
+		_statusText = "Bench mode: suite cancelled";
+
+		if ( !app.Simulator.IsConnected )
+		{
+			app.PlayoutTimer.Suspend = true;
+		}
+
+		Interlocked.Exchange( ref _state, (int) BenchState.Idle );
 	}
 
 	private void ReleaseInput()

@@ -123,6 +123,12 @@
                                       Disabled="True"
                                       Click="BenchStart_MairaButton_Click" />
 
+                <controls:MairaButton x:Name="BenchSuite_MairaButton"
+                                      Label="Run full suite (6 tests, about 2 minutes)"
+                                      Icon="/MarvinsAIRARefactored;component/Artwork/Buttons/record-orange.png"
+                                      Disabled="True"
+                                      Click="BenchSuite_MairaButton_Click" />
+
                 <controls:MairaButton x:Name="BenchAbort_MairaButton"
                                       Label="Abort"
                                       Icon="/MarvinsAIRARefactored;component/Artwork/Buttons/stop-calibration.png"

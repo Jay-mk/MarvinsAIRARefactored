@@ -83,6 +83,9 @@ public partial class MainWindow : Window
 	private int _updateCounter = UpdateInterval + 6;
 	private DispatcherTimer? _displaySettingsChangedTimer = null;
 
+	// the WheelTuner fork's marker, so it is never mistaken for the installed MAIRA (the settings folder is shared)
+	private const string DevBuildTitlePrefix = "[WHEELTUNER DEV] ";
+
 	public MainWindow()
 	{
 		var app = App.Instance!;
@@ -185,7 +188,7 @@ public partial class MainWindow : Window
 
 #else
 
-			Title = MarvinsAIRARefactored.DataContext.DataContext.Instance.Localization[ "AppTitle" ] + " " + Misc.GetVersion();
+			Title = DevBuildTitlePrefix + MarvinsAIRARefactored.DataContext.DataContext.Instance.Localization[ "AppTitle" ] + " " + Misc.GetVersion();
 
 			_racingWheelPage.UpdateSteeringDeviceOptions();
 			_racingWheelPage.UpdateSteeringDeviceSection();
@@ -334,7 +337,7 @@ public partial class MainWindow : Window
 				{
 					Icon = new Icon( resourceStream ),
 					Visible = true,
-					Text = localization[ "AppTitle" ],
+					Text = DevBuildTitlePrefix + localization[ "AppTitle" ],
 					ContextMenuStrip = new ContextMenuStrip()
 				};
 

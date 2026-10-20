@@ -93,6 +93,11 @@ public partial class DebugPage : UserControl
 		App.Instance!.BenchMode.Start();
 	}
 
+	private void BenchSuite_MairaButton_Click( object sender, RoutedEventArgs e )
+	{
+		App.Instance!.BenchMode.RunSuite();
+	}
+
 	private void BenchAbort_MairaButton_Click( object sender, RoutedEventArgs e )
 	{
 		App.Instance!.BenchMode.Abort( "Abort button" );
@@ -106,6 +111,7 @@ public partial class DebugPage : UserControl
 		BenchArm_MairaButton.Label = ( benchMode.State == BenchMode.BenchState.Armed ) ? "Disarm" : "Arm";
 		BenchArm_MairaButton.Disabled = ( benchMode.State != BenchMode.BenchState.Idle ) && ( benchMode.State != BenchMode.BenchState.Armed );
 		BenchStart_MairaButton.Disabled = ( benchMode.State != BenchMode.BenchState.Armed );
+		BenchSuite_MairaButton.Disabled = ( benchMode.State != BenchMode.BenchState.Armed );
 
 		Bench_TextBlock.Text = benchMode.StatusText;
 	}
