@@ -196,6 +196,10 @@ public class BenchMode
 		app.Logger.WriteLine( $"[BenchMode] Start requested: {_runTest}, amplitude {_runAmplitudeCommand:F3}, cap {_runCapCommand:F3}, wheel force {wheelForce:F1} Nm" );
 
 		Interlocked.CompareExchange( ref _state, (int) BenchState.Starting, (int) BenchState.Armed );
+
+		// the 360 Hz playout timer only runs while a simulator or game bridge is connected, so start it ourselves
+
+		app.PlayoutTimer.Suspend = false;
 	}
 
 	/// <summary>Stops whatever is happening. Safe to call from any thread and at any time.</summary>
@@ -549,6 +553,14 @@ public class BenchMode
 		Interlocked.Exchange( ref _state, (int) BenchState.Finishing );
 
 		ReleaseInput();
+
+		// let the playout timer go back to sleep (it only idles after a few seconds, long enough for the
+		// racing wheel to shut the force feedback effect down), unless a simulator has connected in the meantime
+
+		if ( !app.Simulator.IsConnected )
+		{
+			app.PlayoutTimer.Suspend = true;
+		}
 
 		_ = Task.Run( () =>
 		{
