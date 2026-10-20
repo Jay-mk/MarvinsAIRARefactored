@@ -94,6 +94,49 @@
 
         </controls:MairaGroupBox>
 
+        <controls:MairaGroupBox Label="WheelTuner bench mode">
+
+            <StackPanel>
+
+                <TextBlock Style="{StaticResource MairaTextBlockStyle}"
+                           TextWrapping="Wrap"
+                           Text="Drives the wheel with a test signal while iRacing is closed, and records it with the rig log. Keep hands and cables clear. Force feedback must be switched on in MAIRA and the SimPro Wheel Rotation Speed set to 100. Esc, any wheel button or Abort stops the test with zero torque." />
+
+                <controls:MairaButton x:Name="BenchTest_MairaButton"
+                                      Label="Test: step"
+                                      Icon="/MarvinsAIRARefactored;component/Artwork/Buttons/next.png"
+                                      Click="BenchTest_MairaButton_Click" />
+
+                <controls:MairaButton x:Name="BenchAmplitude_MairaButton"
+                                      Label="Torque: 1.0 Nm"
+                                      Icon="/MarvinsAIRARefactored;component/Artwork/Buttons/next.png"
+                                      Click="BenchAmplitude_MairaButton_Click" />
+
+                <controls:MairaButton x:Name="BenchArm_MairaButton"
+                                      Label="Arm"
+                                      Icon="/MarvinsAIRARefactored;component/Artwork/Buttons/ok.png"
+                                      Click="BenchArm_MairaButton_Click" />
+
+                <controls:MairaButton x:Name="BenchStart_MairaButton"
+                                      Label="Start test"
+                                      Icon="/MarvinsAIRARefactored;component/Artwork/Buttons/record-orange.png"
+                                      Disabled="True"
+                                      Click="BenchStart_MairaButton_Click" />
+
+                <controls:MairaButton x:Name="BenchAbort_MairaButton"
+                                      Label="Abort"
+                                      Icon="/MarvinsAIRARefactored;component/Artwork/Buttons/stop-calibration.png"
+                                      Click="BenchAbort_MairaButton_Click" />
+
+                <TextBlock x:Name="Bench_TextBlock"
+                           Style="{StaticResource MairaTextBlockStyle}"
+                           TextWrapping="Wrap"
+                           Text="Bench mode: idle" />
+
+            </StackPanel>
+
+        </controls:MairaGroupBox>
+
     </StackPanel>
 
 </UserControl>

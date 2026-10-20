@@ -42,6 +42,9 @@ public class RigLogger
 	public long DroppedRowCount => Interlocked.Read( ref _droppedRowCount );
 	public string FilePath => _filePath;
 
+	/// <summary>Free text written to the metadata's "test" field; bench mode sets it before Start.</summary>
+	public string Annotation { get; set; } = string.Empty;
+
 	private readonly Row[] _ring = new Row[ RingCapacity ];
 
 	private long _head; // next slot to write, advanced by the playout thread only
@@ -273,6 +276,7 @@ public class RigLogger
 			[ "strength" ] = settings.RacingWheelStrength,
 			[ "ffb_graph" ] = settings.RacingWheelSelectedFFBGraphName,
 			[ "command_counts_full_scale" ] = DirectInput.DI_FFNOMINALMAX,
+			[ "test" ] = Annotation,
 			// fill these in by hand after the run: SimPro slider values, rim mass (kg) and diameter (mm), and
 			// what the test was
 			[ "notes" ] = string.Empty

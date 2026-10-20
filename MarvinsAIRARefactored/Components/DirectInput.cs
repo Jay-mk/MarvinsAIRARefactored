@@ -32,7 +32,7 @@ public class DirectInput
 	public const int ButtonsPerPovHat = 4;
 	public const int PovVirtualButtonCount = MaxPovHats * ButtonsPerPovHat;
 
-	private static readonly Guid KeyboardGuid = new( "6f1d2b61-d5a0-11cf-bfc7-444553540000" );
+	public static readonly Guid KeyboardGuid =new( "6f1d2b61-d5a0-11cf-bfc7-444553540000" );
 
 	public string ForceFeedbackErrorMessage { get; private set; } = string.Empty;
 	public bool ForceFeedbackInitialized { get => _forceFeedbackInitialized; }
@@ -402,6 +402,9 @@ public class DirectInput
 	{
 		return TrySampleSteeringWheelAxis( out _, out position );
 	}
+
+	/// <summary>True once the force feedback effect exists and is accepting commands (bench mode waits for this).</summary>
+	public bool IsForceFeedbackReady => _forceFeedbackEffectParameters != null;
 
 	/// <summary>
 	/// The steering device's name and X axis range, for the rig logger's metadata. False until PollDevices has

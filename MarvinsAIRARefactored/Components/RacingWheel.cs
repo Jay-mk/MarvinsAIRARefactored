@@ -763,7 +763,11 @@ public class RacingWheel
 
 			// if power button is off, or suspend is requested, or unsuspend counter is still counting down, or if sim mode is not "full", then suspend the racing wheel force feedback
 
-			if ( !settings.RacingWheelEnableForceFeedback || _isSuspended || ( _unsuspendTimerMS > 0f ) || ( app.Simulator.SimMode != "full" ) )
+			// WheelTuner bench mode keeps force feedback running with no simulator connected
+
+			var benchModeIsActive = app.BenchMode.IsActive;
+
+			if ( !settings.RacingWheelEnableForceFeedback || _isSuspended || ( _unsuspendTimerMS > 0f ) || ( !benchModeIsActive && ( app.Simulator.SimMode != "full" ) ) )
 			{
 				if ( _currentRacingWheelGuid != null )
 				{
@@ -908,6 +912,13 @@ public class RacingWheel
 			// rate so it acts on the freshest wheel sample
 
 			outputTorque += app.Accessibility.GetCenteringHelpTorque( deltaMilliseconds );
+
+			// WheelTuner bench mode replaces the whole output (including the centering help) with its test signal
+
+			if ( benchModeIsActive )
+			{
+				outputTorque = app.BenchMode.Update();
+			}
 
 			// underrun tracking — count ticks where the playout clock ran meaningfully past the end of the frame
 
@@ -1422,7 +1433,7 @@ public class RacingWheel
 
 			// suspend racing wheel force feedback if iracing ffb is enabled or we are calibrating
 
-			SuspendForceFeedback = !app.Simulator.IsConnected || ( app.Simulator.SteeringFFBEnabled && !settings.RacingWheelAlwaysEnableFFB ) || app.SteeringEffects.IsCalibrating;
+			SuspendForceFeedback = !app.BenchMode.IsActive && ( !app.Simulator.IsConnected || ( app.Simulator.SteeringFFBEnabled && !settings.RacingWheelAlwaysEnableFFB ) || app.SteeringEffects.IsCalibrating );
 
 			/*
 			app.Debug.Label_1 = $"FadingIsActive: {FadingIsActive}";

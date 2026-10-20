@@ -29,6 +29,8 @@ public class Debug
 
 				Message[ 12 ] = rigLogger.IsRunning ? $"Rig log: {rigLogger.RowCount} rows, {rigLogger.DroppedRowCount} dropped" : "Rig log: off";
 
+				MainWindow._debugPage.UpdateBenchModeSection();
+
 				MainWindow._debugPage.Debug_TextBlock_1.Text = Message[ 0 ];
 				MainWindow._debugPage.Debug_TextBlock_2.Text = Message[ 1 ];
 				MainWindow._debugPage.Debug_TextBlock_3.Text = Message[ 2 ];

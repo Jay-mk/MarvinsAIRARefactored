@@ -171,6 +171,7 @@ public partial class App : Application
 	public AdminBoxx AdminBoxx { get; private set; } = null!;
 	public Debug Debug { get; private set; } = null!;
 	public RigLogger RigLogger { get; private set; } = null!;
+	public BenchMode BenchMode { get; private set; } = null!;
 	public new MainWindow MainWindow { get; private set; } = null!;
 	public RacingWheel RacingWheel { get; private set; } = null!;
 	public ChatQueue ChatQueue { get; private set; } = null!;
@@ -249,6 +250,7 @@ public partial class App : Application
 		AdminBoxx = new();
 		Debug = new();
 		RigLogger = new();
+		BenchMode = new();
 		MainWindow = new();
 		RacingWheel = new();
 		ChatQueue = new();
@@ -720,6 +722,7 @@ public partial class App : Application
 		_ = SpeechToText.DisableAsync();
 		TextToSpeech.Dispose();
 
+		BenchMode.Shutdown();
 		RigLogger.Stop();
 
 		Simulator.Shutdown();

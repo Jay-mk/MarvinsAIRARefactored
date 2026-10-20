@@ -45,7 +45,18 @@ Files: `MarvinsAIRARefactored/Components/RigLogger.cs` (new), plus small changes
 4. Check the `.csv`: `time_s` should step by about 0.00278 s, `encoder_ok` should be 1, and `encoder_raw` should change as the wheel turns.
 5. Send the `.json` and the first 20 lines of the `.csv` back to the session.
 
-### 2. Bench mode
+### 2. Bench mode (built 2026-10-19, compiles, not yet run on the wheel)
+
+`Components/BenchMode.cs`, hooked into `RacingWheel.UpdatePlayout` (keeps FFB running with no sim and replaces the output with the test command) and `RacingWheel.Tick` (no suspend while active). UI is the "WheelTuner bench mode" box on the Debug page: Test and Torque cycle buttons, Arm, Start test, Abort, status line.
+
+- Tests: step (3 cycles of +/− 0.15 s pulses, 1.5 s settle), ramp to breakaway (10 s), coast-down, log sine sweep 1–50 Hz (amplitude scaled by (f/4 Hz)² below 4 Hz). Sweep starts at 1 Hz, not 0.5 Hz: a free rim swings too far at 0.5 Hz.
+- Each test starts and stops the rig log itself; the `.json` gets a `test` field.
+- Safety as designed below: cap 2 Nm (hard ceiling 0.3 of full command), arm then start (arming lapses after 30 s), aborts on Esc, any joystick button, Abort button, wheel speed above 1.5 normalized/s, position beyond ±0.9, encoder silent for 20 ticks, or exception. It refuses to start if iRacing is connected or the wheel starts beyond ±0.9.
+- Speed and position limits are in normalized axis units (full range = ±1), so they scale with the SimPro angle (900° now). First run: step at 0.5 Nm.
+- Needs MAIRA's FFB power switch on and SimPro Wheel Rotation Speed at 100 (currently 50, see memory `simpro-settings-current`). Set SimPro damper and friction to 0 for the bare characterization.
+- Still to do: the video sync marker (§3), and an automated SimPro knob sweep.
+
+Original design notes:
 
 - **Runs only while iRacing is not connected.** MAIRA suspends FFB when `!Simulator.IsConnected` (`Components/RacingWheel.cs:1420`). Add a narrow exception that applies only while a bench test is armed and running.
 - **Tests:**
