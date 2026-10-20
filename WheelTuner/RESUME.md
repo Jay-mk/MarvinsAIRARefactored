@@ -1,6 +1,6 @@
 # WheelTuner: resume here
 
-Status on 2026-10-14: the plan and the design doc are done. The next step is building the rig logger and bench mode. Nothing has been built yet.
+Status on 2026-10-19: the plan, the design doc and the rig logger are done and pushed (commit `2a35220`). The logger has not been compiled or run yet: it was written on the Mac, which can't build MAIRA. The next step is to run it once and check the output, then build bench mode.
 
 A new session (on the Windows PC or the Mac) should read this file, then [PLAN.md](PLAN.md), then the design doc.
 
@@ -27,20 +27,23 @@ A new session (on the Windows PC or the Mac) should read this file, then [PLAN.m
 - **Logger and bench mode go inside the MAIRA fork,** not a separate tool, so the tests measure the exact signal path MAIRA uses when driving.
 - **Upstream's Claude config is not ours.** Don't use the `commitpush`, `release` or `update-donate-page` skills. Commit with plain git on `wheeltuner`, and push to `origin` only when asked.
 
-## Next build: rig logger and bench mode
+## Rig logger (built, untested)
 
-### 1. Rig logger
+Files: `MarvinsAIRARefactored/Components/RigLogger.cs` (new), plus small changes to `DirectInput.cs`, `RacingWheel.cs`, `Debug.cs`, `App.xaml.cs` and `Pages/DebugPage.xaml(.cs)`.
 
-- **Hook point:** `RacingWheel.UpdatePlayout`, the 360 Hz playout thread, where `outputTorque` goes to `DirectInput.UpdateForceFeedbackEffect` (`Components/RacingWheel.cs`, around line 950).
-- **Per tick, record:**
-  - a `Stopwatch.GetTimestamp()` timestamp
-  - the command sent (−1 to 1), and in Nm (× `RacingWheelWheelForce`)
-  - the encoder position from `DirectInput.TrySampleSteeringWheelPosition` (−1 to 1). Convert it to degrees using the SimPro steering angle.
-  - when iRacing is connected: its 360 Hz torque sample and the telemetry steering angle
-  - the bench test id and phase marker
-- **Writing:** the playout thread fills a lock-free ring buffer, and a background thread writes the CSV. The 360 Hz thread must never wait on the disk.
-- **Output:** `Documents\MAIRA\WheelTuner\<timestamp>-<run>.csv`, plus a JSON sidecar holding a settings snapshot: wheel force, max force, graph name, and the SimPro values and rim mass/diameter typed in by the user.
-- **Watch out:** the accessibility passthrough already calls `TrySampleSteeringWheelPosition`, which locks the `JoystickInfo` (see the comments near the top of `Components/DirectInput.cs`). Sample once per tick and share the value.
+- **What it records:** on every 360 Hz playout tick, in `RacingWheel.UpdatePlayout` right after the command goes to the wheel: time, the command (−1 to 1) and its ±10000 DirectInput count, the raw encoder count and normalized position (new `DirectInput.TrySampleSteeringWheelAxis`), whether the encoder read succeeded, the simulator's steering angle (60 Hz) and torque in Nm.
+- **Files:** `Documents\MAIRA\WheelTuner\<timestamp>-rig.csv` and a `.json` of the settings in force (wheel force, max force, strength, graph, encoder axis range, tick rate). The `.json` has an empty `notes` field to fill in by hand with SimPro values, rim mass and diameter, and what the test was.
+- **Threading:** the playout thread only copies a struct into a 65,536-row ring; a background thread writes the CSV. Rows are dropped and counted if the ring ever fills, never blocked on.
+- **Control:** the Debug page has a "WheelTuner rig log" box with a Start/Stop button and a status line. The Debug page text is English-only like the rest of that page.
+- **Limit:** it only records while force feedback is running (iRacing in the car), because the playout loop returns early when FFB is suspended. Bench mode must drive the wheel and call `RigLogger.RecordTick` from its own path.
+
+### First test to run
+
+1. Pull, build x64 Debug, run, open Debug, click Start rig log.
+2. Drive for a minute or two in iRacing, then click Stop.
+3. Check the `.json`: `dropped_rows` should be 0, and note `encoder_axis_min` and `encoder_axis_max`. A range near 262,144 counts means full encoder resolution; 65,535 means DirectInput is coarser than the base's encoder, which limits how finely motion can be measured.
+4. Check the `.csv`: `time_s` should step by about 0.00278 s, `encoder_ok` should be 1, and `encoder_raw` should change as the wheel turns.
+5. Send the `.json` and the first 20 lines of the `.csv` back to the session.
 
 ### 2. Bench mode
 
